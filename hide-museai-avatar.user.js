@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Hide museAI avatar
 // @namespace    https://github.com/meaninglessAI-dev/hide-museai-avatar
-// @version      1.0.5
+// @version      1.0.6
 // @author       meaninglessAI
 // @description  Cosmetically hides the museAI avatar and name pill at the top of Muse on the web.
 // @homepageURL  https://github.com/meaninglessAI-dev/hide-museai-avatar
@@ -34,10 +34,13 @@
   }
 
   const style = document.createElement('style');
-  style.textContent = `.${HIDDEN_CLASS} { display: none !important; }`;
+  style.textContent = `
+    .${HIDDEN_CLASS} { display: none !important; }
+    ${enabled ? '[data-hatch-avatar-stage] { display: none !important; }' : ''}
+  `;
   document.documentElement.appendChild(style);
 
-  console.info('[hide-museai-avatar] v1.0.5 running on', location.hostname);
+  console.info('[hide-museai-avatar] v1.0.6 running on', location.hostname);
 
   // The avatar may live inside a shadow root, where a stylesheet injected
   // into the main document has no effect and querySelector cannot reach.
@@ -57,14 +60,21 @@
   }
 
   function hideElement(element) {
-    if (!element || element.dataset.museaiAvatarHidden) return;
-    element.dataset.museaiAvatarHidden = '1';
+    if (!element) return;
+    if (!element.dataset.museaiAvatarHidden) {
+      element.dataset.museaiAvatarHidden = '1';
+    }
     // Add the hidden attribute and Tailwind's hidden class directly to the
     // tag, plus an inline display:none so no app style can override it.
-    element.hidden = true;
-    element.classList.add('hidden');
-    element.classList.add(HIDDEN_CLASS);
-    element.style.setProperty('display', 'none', 'important');
+    // Re-apply on every scan: the app can strip these on re-render.
+    if (!element.hidden) element.hidden = true;
+    if (!element.classList.contains('hidden')) element.classList.add('hidden');
+    if (!element.classList.contains(HIDDEN_CLASS)) {
+      element.classList.add(HIDDEN_CLASS);
+    }
+    if (element.style.display !== 'none') {
+      element.style.setProperty('display', 'none', 'important');
+    }
   }
 
   function isHidden(element) {
@@ -240,6 +250,7 @@
   function hideAvatarStagesAndOverlays() {
     const stages = deepQueryAll('[data-hatch-avatar-stage]');
     stages.forEach((stage) => {
+      hideElement(stage);
       let rect = stage.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
         lastStageRect = rect;
@@ -377,6 +388,8 @@
   observer.observe(document.documentElement, {
     childList: true,
     subtree: true,
+    attributes: true,
+    attributeFilter: ['hidden', 'class', 'style'],
   });
 
   window.addEventListener('resize', scheduleScan, { passive: true });
