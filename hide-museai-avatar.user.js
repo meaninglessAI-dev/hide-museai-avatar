@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Hide museAI avatar
 // @namespace    https://github.com/meaninglessAI-dev/hide-museai-avatar
-// @version      1.0.3
+// @version      1.0.4
 // @description  Cosmetically hides the museAI avatar and name pill at the top of Muse on the web.
 // @homepageURL  https://github.com/meaninglessAI-dev/hide-museai-avatar
 // @supportURL   https://github.com/meaninglessAI-dev/hide-museai-avatar/issues
@@ -36,7 +36,7 @@
   style.textContent = `.${HIDDEN_CLASS} { display: none !important; }`;
   document.documentElement.appendChild(style);
 
-  console.info('[hide-museai-avatar] v1.0.3 running on', location.hostname);
+  console.info('[hide-museai-avatar] v1.0.4 running on', location.hostname);
 
   // The avatar may live inside a shadow root, where a stylesheet injected
   // into the main document has no effect and querySelector cannot reach.
@@ -58,6 +58,10 @@
   function hideElement(element) {
     if (!element || element.dataset.museaiAvatarHidden) return;
     element.dataset.museaiAvatarHidden = '1';
+    // Add the hidden attribute and Tailwind's hidden class directly to the
+    // tag, plus an inline display:none so no app style can override it.
+    element.hidden = true;
+    element.classList.add('hidden');
     element.classList.add(HIDDEN_CLASS);
     element.style.setProperty('display', 'none', 'important');
   }
@@ -262,13 +266,7 @@
         const avatarSized = r.height >= 36 && aspect >= 0.45 && aspect <= 2.2;
         if (!hatchAvatar && !isNamePill && !avatarSized) return;
 
-        const position = getComputedStyle(element).position;
-        const media = ['IMG', 'VIDEO', 'CANVAS', 'PICTURE', 'SVG']
-          .includes(element.tagName);
-        if (hatchAvatar || isNamePill || media ||
-            position === 'fixed' || position === 'absolute') {
-          hideElement(element);
-        }
+        hideElement(element);
       });
 
       hideElement(stage);
@@ -283,6 +281,8 @@
   function restore() {
     deepQueryAll(`.${HIDDEN_CLASS}, [data-museai-avatar-hidden]`)
       .forEach((element) => {
+        element.hidden = false;
+        element.classList.remove('hidden');
         element.classList.remove(HIDDEN_CLASS);
         delete element.dataset.museaiAvatarHidden;
         element.style.removeProperty('display');
