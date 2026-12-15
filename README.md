@@ -1,7 +1,7 @@
 # Hide museAI Avatar
 
-A small Tampermonkey userscript that hides the museAI avatar at the top of
-Muse on the web.
+A small Tampermonkey userscript that hides the Muse avatar icon at the top of
+Muse on the web, keeping the name/status pill visible.
 
 It targets the avatar stage element traced from the real page HTML,
 `[data-hatch-avatar-stage]`, and hides it three ways at once: a CSS
@@ -23,10 +23,10 @@ the mobile app, or how the assistant works.
 
 ## Notes
 
-- The script only runs on `muse.ai`, `meta.ai`, and their subdomains.
-- It hides the `[data-hatch-avatar-stage]` element (CSS rule, `hidden`
-  attribute, and `hidden` class), any avatar overlay centred on it, and
-  falls back to anchoring on the assistant name pill.
-- To bring the avatar back, use the Tampermonkey menu command
-  **Show museAI avatar**, or disable the script and refresh.
+- The script matches every page, but only ever touches the Muse avatar
+  stage (`[data-hatch-avatar-stage]`) and the avatar icon overlaid on it.
+- The assistant's name is read from the page, never hard-coded, and the
+  name/status pill is left visible; only the icon is hidden.
+- To bring the icon back, use the Tampermonkey menu command
+  **Show avatar icon**, or disable the script and refresh.
 - A future Muse UI update may rename the stage attribute.

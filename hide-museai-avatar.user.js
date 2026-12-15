@@ -1,18 +1,15 @@
 // ==UserScript==
 // @name         Hide museAI avatar
 // @namespace    https://github.com/meaninglessAI-dev/hide-museai-avatar
-// @version      1.1.1
+// @version      1.2.0
 // @author       meaninglessAI
-// @description  Hides the museAI avatar and name pill at the top of Muse on the web.
+// @description  Hides the Muse avatar icon at the top of Muse on the web, keeping the name/status pill visible.
 // @homepageURL  https://github.com/meaninglessAI-dev/hide-museai-avatar
 // @supportURL   https://github.com/meaninglessAI-dev/hide-museai-avatar/issues
 // @downloadURL  https://raw.githubusercontent.com/meaninglessAI-dev/hide-museai-avatar/main/hide-museai-avatar.user.js
 // @updateURL    https://raw.githubusercontent.com/meaninglessAI-dev/hide-museai-avatar/main/hide-museai-avatar.user.js
-// @match        https://muse.ai/*
-// @match        https://*.muse.ai/*
-// @match        https://meta.ai/*
-// @match        https://*.meta.ai/*
-// @run-at       document-idle
+// @match        *://*/*
+// @run-at       document-start
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
@@ -21,7 +18,6 @@
 (() => {
   'use strict';
 
-  const ASSISTANT_NAME = 'museAI';
   const STORAGE_KEY = 'hideMuseAiAvatar';
 
   let enabled = true;
@@ -31,7 +27,7 @@
     enabled = localStorage.getItem(STORAGE_KEY) !== 'false';
   }
 
-  console.info('[hide-museai-avatar] v1.1.1 running on', location.hostname);
+  console.info('[hide-museai-avatar] v1.2.0 running on', location.hostname);
 
   // Traced from the real Muse web HTML: the avatar lives in a
   // <div data-hatch-avatar-stage="chat-nav"> element whose inner avatar
@@ -40,9 +36,17 @@
   // attribute to the stage tag hides the avatar (verified in DevTools).
   const style = document.createElement('style');
   style.textContent = enabled
-    ? '[data-hatch-avatar-stage] { display: none !important; }'
+    ? '[data-hatch-avatar-stage] .rounded-full { display: none !important; }'
     : '';
   document.documentElement.appendChild(style);
+
+  // The assistant's name is whatever the user chose, so never hard-code
+  // it: read it from the stage's name span (title attribute / text).
+  function assistantName(stage) {
+    const span = stage?.querySelector('span[title], span');
+    return (span?.getAttribute('title') || span?.textContent || '')
+      .replace(/\s+/g, ' ').trim();
+  }
 
   // Search through open shadow roots too, where querySelector on the
   // main document cannot reach.
@@ -88,7 +92,9 @@
 
   function hideStagesAndOverlays() {
     deepQueryAll('[data-hatch-avatar-stage]').forEach((stage) => {
-      hideElement(stage);
+      const name = assistantName(stage);
+      // Hide the placeholder avatar circle inside the stage.
+      stage.querySelectorAll('.rounded-full').forEach(hideElement);
 
       let rect = stage.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
@@ -108,16 +114,23 @@
         if (r.width < 36 || r.width > 220) return;
         if (r.height < 16 || r.height > 220) return;
         if (Math.abs((r.left + r.width / 2) - centerX) > 110) return;
-        if (r.top < rect.top - 60 || r.top > rect.top + 130) return;
+        if (r.top < rect.top - 60 || r.top > rect.top + 90) return;
 
         const attrs = [...element.attributes]
           .map((a) => `${a.name}=${a.value}`).join(' ').toLowerCase();
         const hatchAvatar = attrs.includes('hatch') && attrs.includes('avatar');
         const text = (element.textContent || '').replace(/\s+/g, ' ').trim();
-        const isNamePill = text === ASSISTANT_NAME && r.height <= 72;
+        // Keep the name/status pill visible: never hide an element that
+        // carries the assistant's name or any other text.
+        if (text) return;
         const aspect = r.width / r.height;
         const avatarSized = r.height >= 36 && aspect >= 0.45 && aspect <= 2.2;
-        if (hatchAvatar || isNamePill || avatarSized) hideElement(element);
+        const media = ['IMG', 'VIDEO', 'CANVAS', 'PICTURE', 'SVG']
+          .includes(element.tagName);
+        if (avatarSized && (hatchAvatar || media ||
+            getComputedStyle(element).position !== 'static')) {
+          hideElement(element);
+        }
       });
     });
 
@@ -130,11 +143,14 @@
   // (exact assistant name, top-centre) and hide the avatar-sized
   // element directly above it, plus the pill itself.
   function hideByNamePill() {
+    const stage = deepQueryAll('[data-hatch-avatar-stage]')[0];
+    const name = assistantName(stage);
+    if (!name) return;
     const pills = [];
     deepQueryAll('button, a, div, span, p').forEach((element) => {
       if (isHidden(element)) return;
       const text = (element.textContent || '').replace(/\s+/g, ' ').trim();
-      if (text !== ASSISTANT_NAME) return;
+      if (text !== name) return;
       const rect = element.getBoundingClientRect();
       if (rect.width < 36 || rect.width > 220) return;
       if (rect.height < 16 || rect.height > 72) return;
@@ -175,10 +191,8 @@
           return ra.width * ra.height - rb.width * rb.height;
         });
 
-      if (qualifying.length > 0) {
-        hideElement(qualifying[0]);
-        hideElement(pill.element);
-      }
+      // Icon only: the name/status pill itself stays visible.
+      if (qualifying.length > 0) hideElement(qualifying[0]);
     });
   }
 
@@ -211,7 +225,7 @@
 
   try {
     GM_registerMenuCommand(
-      enabled ? 'Show museAI avatar' : 'Hide museAI avatar',
+      enabled ? 'Show avatar icon' : 'Hide avatar icon',
       () => {
         enabled = !enabled;
         try {
