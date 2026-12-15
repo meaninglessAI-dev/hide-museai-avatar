@@ -23,8 +23,10 @@ the mobile app, or how the assistant works.
 
 ## Notes
 
-- The script matches every page so domain or frame differences cannot stop
-  it running, but it only ever touches `[data-hatch-avatar-stage]`
-  elements, which only Muse pages have.
-- To bring the avatar back, disable the script in Tampermonkey and refresh.
+- The script only runs on `muse.ai`, `meta.ai`, and their subdomains.
+- It hides the `[data-hatch-avatar-stage]` element (CSS rule, `hidden`
+  attribute, and `hidden` class), any avatar overlay centred on it, and
+  falls back to anchoring on the assistant name pill.
+- To bring the avatar back, use the Tampermonkey menu command
+  **Show museAI avatar**, or disable the script and refresh.
 - A future Muse UI update may rename the stage attribute.
