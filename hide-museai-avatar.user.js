@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Hide museAI avatar
 // @namespace    https://github.com/meaninglessAI-dev/hide-museai-avatar
-// @version      1.0.2
+// @version      1.0.3
 // @description  Cosmetically hides the museAI avatar and name pill at the top of Muse on the web.
 // @homepageURL  https://github.com/meaninglessAI-dev/hide-museai-avatar
 // @supportURL   https://github.com/meaninglessAI-dev/hide-museai-avatar/issues
@@ -36,7 +36,7 @@
   style.textContent = `.${HIDDEN_CLASS} { display: none !important; }`;
   document.documentElement.appendChild(style);
 
-  console.info('[hide-museai-avatar] v1.0.2 running on', location.hostname);
+  console.info('[hide-museai-avatar] v1.0.3 running on', location.hostname);
 
   // The avatar may live inside a shadow root, where a stylesheet injected
   // into the main document has no effect and querySelector cannot reach.
@@ -223,6 +223,63 @@
     return true;
   }
 
+  // Traced from the real page HTML: the chat column contains a
+  // [data-hatch-avatar-stage="chat-nav"] element whose inner avatar circle
+  // and name span are wrapped in opacity-0 -- it is only a layout
+  // placeholder. The avatar you actually see is a separate overlay element
+  // positioned over that stage, which is why hiding elements above the
+  // name pill in the DOM did nothing visible. So: hide the stage, and hide
+  // avatar-sized overlay/media elements centred on the stage.
+  let lastStageRect = null;
+
+  function hideAvatarStagesAndOverlays() {
+    const stages = deepQueryAll('[data-hatch-avatar-stage]');
+    stages.forEach((stage) => {
+      let rect = stage.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        lastStageRect = rect;
+      } else if (lastStageRect) {
+        rect = lastStageRect;
+      }
+      const centerX = rect.left + rect.width / 2;
+
+      deepQueryAll(
+        'img, video, canvas, picture, svg, div, span, button, a, [role="img"]',
+      ).forEach((element) => {
+        if (stage.contains(element) || isHidden(element)) return;
+        const r = element.getBoundingClientRect();
+        if (r.width < 36 || r.width > 220) return;
+        if (r.height < 16 || r.height > 220) return;
+        if (Math.abs((r.left + r.width / 2) - centerX) > 110) return;
+        if (r.top < rect.top - 60 || r.top > rect.top + 130) return;
+
+        const attrs = [...element.attributes]
+          .map((a) => `${a.name}=${a.value}`).join(' ').toLowerCase();
+        const hatchAvatar = attrs.includes('hatch') && attrs.includes('avatar');
+        const text = (element.textContent || '').replace(/\s+/g, ' ').trim();
+        const isNamePill = text === ASSISTANT_NAME && r.height <= 72;
+        const aspect = r.width / r.height;
+        const avatarSized = r.height >= 36 && aspect >= 0.45 && aspect <= 2.2;
+        if (!hatchAvatar && !isNamePill && !avatarSized) return;
+
+        const position = getComputedStyle(element).position;
+        const media = ['IMG', 'VIDEO', 'CANVAS', 'PICTURE', 'SVG']
+          .includes(element.tagName);
+        if (hatchAvatar || isNamePill || media ||
+            position === 'fixed' || position === 'absolute') {
+          hideElement(element);
+        }
+      });
+
+      hideElement(stage);
+    });
+
+    // Any other hatch-avatar attributed element near the top of the page.
+    deepQueryAll('[data-hatch-avatar]').forEach((element) => {
+      if (element.getBoundingClientRect().top < 420) hideElement(element);
+    });
+  }
+
   function restore() {
     deepQueryAll(`.${HIDDEN_CLASS}, [data-museai-avatar-hidden]`)
       .forEach((element) => {
@@ -237,6 +294,8 @@
       restore();
       return;
     }
+
+    hideAvatarStagesAndOverlays();
 
     const candidates = deepQueryAll([
       'img',
