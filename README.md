@@ -29,6 +29,5 @@ the mobile app, or how the assistant works.
   rendered over the stage, so the stage itself is hidden (CSS rule,
   `hidden` attribute, and `hidden` class). The name/status pill goes
   with it. No assistant name is hard-coded.
-- To bring the avatar back, use the Tampermonkey menu command
-  **Show avatar**, or disable the script and refresh.
+- To bring the avatar back, disable the script in Tampermonkey and refresh.
 - A future Muse UI update may rename the stage attribute.
