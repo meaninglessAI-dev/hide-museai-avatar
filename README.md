@@ -1,7 +1,12 @@
 # Hide museAI Avatar
 
-A small Tampermonkey userscript that cosmetically hides the museAI avatar
-and its name pill at the top of Muse on the web.
+A small Tampermonkey userscript that hides the museAI avatar at the top of
+Muse on the web.
+
+It targets the avatar stage element traced from the real page HTML,
+`[data-hatch-avatar-stage]`, and hides it three ways at once: a CSS
+`display: none !important` rule, the `hidden` attribute, and Tailwind's
+`hidden` class. A MutationObserver re-applies this if the app re-renders.
 
 This is a local browser tweak only. It does not change your Muse account,
 the mobile app, or how the assistant works.
@@ -9,20 +14,17 @@ the mobile app, or how the assistant works.
 ## Install
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) for your browser.
+   On newer Chrome versions, also enable **Allow user scripts** under
+   `chrome://extensions` → Tampermonkey → Details, or no userscript runs.
 2. Open the
    [raw userscript](https://raw.githubusercontent.com/meaninglessAI-dev/hide-museai-avatar/main/hide-museai-avatar.user.js).
 3. Tampermonkey should show an install prompt. Confirm the installation.
 4. Refresh Muse.
 
-## Toggle
-
-Use the Tampermonkey menu command **Show museAI avatar** or
-**Hide museAI avatar**, then let the page reload.
-
 ## Notes
 
-- The script runs only on `muse.ai`, `meta.ai`, and their subdomains.
-- It identifies the header avatar by its position directly above the
-  assistant name pill, plus size and avatar-related attributes, rather
-  than relying on one CSS class.
-- A future Muse UI update may require the detection logic to be adjusted.
+- The script matches every page so domain or frame differences cannot stop
+  it running, but it only ever touches `[data-hatch-avatar-stage]`
+  elements, which only Muse pages have.
+- To bring the avatar back, disable the script in Tampermonkey and refresh.
+- A future Muse UI update may rename the stage attribute.
