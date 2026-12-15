@@ -21,7 +21,7 @@ Use the Tampermonkey menu command **Show museAI avatar** or
 
 ## Notes
 
-- The script runs only on `muse.ai`, its subdomains, and `agent.meta.ai`.
+- The script runs only on `muse.ai`, `meta.ai`, and their subdomains.
 - It identifies the header avatar by its position directly above the
   assistant name pill, plus size and avatar-related attributes, rather
   than relying on one CSS class.

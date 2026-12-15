@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Hide museAI avatar
 // @namespace    https://github.com/meaninglessAI-dev/hide-museai-avatar
-// @version      1.0.1
+// @version      1.0.2
 // @description  Cosmetically hides the museAI avatar and name pill at the top of Muse on the web.
 // @homepageURL  https://github.com/meaninglessAI-dev/hide-museai-avatar
 // @supportURL   https://github.com/meaninglessAI-dev/hide-museai-avatar/issues
@@ -10,6 +10,8 @@
 // @match        https://muse.ai/*
 // @match        https://*.muse.ai/*
 // @match        https://agent.meta.ai/*
+// @match        https://meta.ai/*
+// @match        https://*.meta.ai/*
 // @run-at       document-idle
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -33,6 +35,37 @@
   const style = document.createElement('style');
   style.textContent = `.${HIDDEN_CLASS} { display: none !important; }`;
   document.documentElement.appendChild(style);
+
+  console.info('[hide-museai-avatar] v1.0.2 running on', location.hostname);
+
+  // The avatar may live inside a shadow root, where a stylesheet injected
+  // into the main document has no effect and querySelector cannot reach.
+  // So: search through open shadow roots, and hide with an inline style.
+  function allRoots() {
+    const roots = [document];
+    for (let i = 0; i < roots.length; i += 1) {
+      roots[i].querySelectorAll('*').forEach((element) => {
+        if (element.shadowRoot) roots.push(element.shadowRoot);
+      });
+    }
+    return roots;
+  }
+
+  function deepQueryAll(selector) {
+    return allRoots().flatMap((root) => [...root.querySelectorAll(selector)]);
+  }
+
+  function hideElement(element) {
+    if (!element || element.dataset.museaiAvatarHidden) return;
+    element.dataset.museaiAvatarHidden = '1';
+    element.classList.add(HIDDEN_CLASS);
+    element.style.setProperty('display', 'none', 'important');
+  }
+
+  function isHidden(element) {
+    return Boolean(element.dataset.museaiAvatarHidden) ||
+      element.classList.contains(HIDDEN_CLASS);
+  }
 
   function metadataFor(element) {
     return [
@@ -62,7 +95,7 @@
 
   function looksLikeHeaderAvatar(element) {
     if (!(element instanceof Element)) return false;
-    if (element.classList.contains(HIDDEN_CLASS)) return false;
+    if (isHidden(element)) return false;
 
     const rect = element.getBoundingClientRect();
     if (rect.width < 20 || rect.width > 190) return false;
@@ -133,10 +166,9 @@
   // avatar element itself carries no useful attributes.
   function findNamePills() {
     const pills = [];
-    document
-      .querySelectorAll('button, a, div, span, p')
+    deepQueryAll('button, a, div, span, p')
       .forEach((element) => {
-        if (element.classList.contains(HIDDEN_CLASS)) return;
+        if (isHidden(element)) return;
         const text = (element.textContent || '').replace(/\s+/g, ' ').trim();
         if (text !== ASSISTANT_NAME) return;
         const rect = element.getBoundingClientRect();
@@ -192,9 +224,12 @@
   }
 
   function restore() {
-    document
-      .querySelectorAll(`.${HIDDEN_CLASS}`)
-      .forEach((element) => element.classList.remove(HIDDEN_CLASS));
+    deepQueryAll(`.${HIDDEN_CLASS}, [data-museai-avatar-hidden]`)
+      .forEach((element) => {
+        element.classList.remove(HIDDEN_CLASS);
+        delete element.dataset.museaiAvatarHidden;
+        element.style.removeProperty('display');
+      });
   }
 
   function scan() {
@@ -203,7 +238,7 @@
       return;
     }
 
-    const candidates = document.querySelectorAll([
+    const candidates = deepQueryAll([
       'img',
       'video',
       'canvas',
@@ -235,26 +270,40 @@
           const rb = b.getBoundingClientRect();
           return ra.width * ra.height - rb.width * rb.height;
         });
+      if (qualifying.length === 0) {
+        // Fallback: any element of avatar size sitting above the pill,
+        // whatever tag or styling it uses.
+        qualifying.push(...deepQueryAll('div, span, button, a')
+          .filter((element) =>
+            element !== pill.element &&
+            !element.contains(pill.element) &&
+            isAvatarAbovePill(element, pill))
+          .sort((a, b) => {
+            const ra = a.getBoundingClientRect();
+            const rb = b.getBoundingClientRect();
+            return ra.width * ra.height - rb.width * rb.height;
+          }));
+      }
       if (qualifying.length > 0) {
-        targetToHide(qualifying[0]).classList.add(HIDDEN_CLASS);
-        pill.element.classList.add(HIDDEN_CLASS);
+        hideElement(targetToHide(qualifying[0]));
+        hideElement(pill.element);
       }
     });
 
     candidates.forEach((candidate) => {
       const pill = pills.find((p) => isAvatarAbovePill(candidate, p));
       if (pill || looksLikeHeaderAvatar(candidate)) {
-        targetToHide(candidate).classList.add(HIDDEN_CLASS);
+        hideElement(targetToHide(candidate));
         // Remove the name pill too, so it does not float on its own.
-        if (pill) pill.element.classList.add(HIDDEN_CLASS);
+        if (pill) hideElement(pill.element);
       }
     });
 
     // If the avatar was already hidden but the pill re-rendered, the pill
     // alone still marks the header unit.
     if (pills.length > 0 &&
-        document.querySelector(`.${HIDDEN_CLASS}`)) {
-      pills.forEach((pill) => pill.element.classList.add(HIDDEN_CLASS));
+        deepQueryAll(`.${HIDDEN_CLASS}`).length > 0) {
+      pills.forEach((pill) => hideElement(pill.element));
     }
   }
 
