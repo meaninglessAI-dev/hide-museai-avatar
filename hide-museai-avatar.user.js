@@ -1,7 +1,8 @@
 // ==UserScript==
 // @name         Hide museAI avatar
 // @namespace    https://github.com/meaninglessAI-dev/hide-museai-avatar
-// @version      1.0.4
+// @version      1.0.5
+// @author       meaninglessAI
 // @description  Cosmetically hides the museAI avatar and name pill at the top of Muse on the web.
 // @homepageURL  https://github.com/meaninglessAI-dev/hide-museai-avatar
 // @supportURL   https://github.com/meaninglessAI-dev/hide-museai-avatar/issues
@@ -36,7 +37,7 @@
   style.textContent = `.${HIDDEN_CLASS} { display: none !important; }`;
   document.documentElement.appendChild(style);
 
-  console.info('[hide-museai-avatar] v1.0.4 running on', location.hostname);
+  console.info('[hide-museai-avatar] v1.0.5 running on', location.hostname);
 
   // The avatar may live inside a shadow root, where a stylesheet injected
   // into the main document has no effect and querySelector cannot reach.
