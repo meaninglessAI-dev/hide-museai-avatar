@@ -1,8 +1,7 @@
 # Hide museAI Avatar
 
-A small Tampermonkey userscript that cosmetically hides the large museAI
-avatar at the top of Muse on the web, while leaving the assistant's name
-visible.
+A small Tampermonkey userscript that cosmetically hides the museAI avatar
+and its name pill at the top of Muse on the web.
 
 This is a local browser tweak only. It does not change your Muse account,
 the mobile app, or how the assistant works.
@@ -22,7 +21,8 @@ Use the Tampermonkey menu command **Show museAI avatar** or
 
 ## Notes
 
-- The script runs only on `muse.ai` and its subdomains.
-- It identifies the header avatar by position, size, nearby assistant name,
-  and avatar-related attributes rather than relying on one CSS class.
+- The script runs only on `muse.ai`, its subdomains, and `agent.meta.ai`.
+- It identifies the header avatar by its position directly above the
+  assistant name pill, plus size and avatar-related attributes, rather
+  than relying on one CSS class.
 - A future Muse UI update may require the detection logic to be adjusted.

@@ -1,14 +1,15 @@
 // ==UserScript==
 // @name         Hide museAI avatar
 // @namespace    https://github.com/meaninglessAI-dev/hide-museai-avatar
-// @version      1.0.0
-// @description  Cosmetically hides the large museAI avatar at the top of Muse on the web.
+// @version      1.0.1
+// @description  Cosmetically hides the museAI avatar and name pill at the top of Muse on the web.
 // @homepageURL  https://github.com/meaninglessAI-dev/hide-museai-avatar
 // @supportURL   https://github.com/meaninglessAI-dev/hide-museai-avatar/issues
 // @downloadURL  https://raw.githubusercontent.com/meaninglessAI-dev/hide-museai-avatar/main/hide-museai-avatar.user.js
 // @updateURL    https://raw.githubusercontent.com/meaninglessAI-dev/hide-museai-avatar/main/hide-museai-avatar.user.js
 // @match        https://muse.ai/*
 // @match        https://*.muse.ai/*
+// @match        https://agent.meta.ai/*
 // @run-at       document-idle
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -86,16 +87,25 @@
     if (nearbyName) score += 4;
     if (aspect > 0.75 && aspect < 1.35) score += 1;
     if (rect.top < 170) score += 1;
+    // The header avatar is a fairly large, square-ish element sitting
+    // almost exactly in the horizontal centre of the chat column.
+    if (Math.abs(centerX - window.innerWidth / 2) < window.innerWidth * 0.12) {
+      score += 2;
+    }
+    if (rect.width >= 44 && rect.width <= 150 &&
+        rect.height >= 44 && rect.height <= 150) {
+      score += 1;
+    }
 
     return score >= 5;
   }
 
   function targetToHide(element) {
-    // If a matched container also contains the name, hide only its media.
+    // If a matched container also contains the name pill, hiding the whole
+    // container removes the avatar and the pill together.
     const text = (element.textContent || '').trim();
-    if (text.includes(ASSISTANT_NAME)) {
-      const media = element.querySelector('img, video, canvas, picture');
-      if (media) return media;
+    if (text.includes(ASSISTANT_NAME) && text.length <= 100) {
+      return element;
     }
 
     // Collapse an empty wrapper that exists only to size/position the avatar.
@@ -117,6 +127,70 @@
     return target;
   }
 
+  // The name pill under the avatar: an element whose entire text is the
+  // assistant's name, near the top and horizontally centred. The avatar
+  // sits directly above it, so the pill is a reliable anchor even when the
+  // avatar element itself carries no useful attributes.
+  function findNamePills() {
+    const pills = [];
+    document
+      .querySelectorAll('button, a, div, span, p')
+      .forEach((element) => {
+        if (element.classList.contains(HIDDEN_CLASS)) return;
+        const text = (element.textContent || '').replace(/\s+/g, ' ').trim();
+        if (text !== ASSISTANT_NAME) return;
+        const rect = element.getBoundingClientRect();
+        if (rect.width < 36 || rect.width > 220) return;
+        if (rect.height < 16 || rect.height > 72) return;
+        if (rect.top < -20 || rect.top > 320) return;
+        const centerX = rect.left + rect.width / 2;
+        if (Math.abs(centerX - window.innerWidth / 2) > window.innerWidth * 0.2) {
+          return;
+        }
+        // Climb to the visual pill itself (the matched node may be just
+        // the text span inside it), stopping before any larger container.
+        let visual = element;
+        let visualRect = rect;
+        while (visual.parentElement) {
+          const parent = visual.parentElement;
+          const parentText = (parent.textContent || '')
+            .replace(/\s+/g, ' ').trim();
+          if (parentText !== ASSISTANT_NAME) break;
+          const parentRect = parent.getBoundingClientRect();
+          if (parentRect.width > 240 || parentRect.height > 80) break;
+          if (parentRect.top < -20 || parentRect.top > 320) break;
+          visual = parent;
+          visualRect = parentRect;
+        }
+        pills.push({
+          element: visual,
+          rect: visualRect,
+          centerX: visualRect.left + visualRect.width / 2,
+        });
+      });
+    // Keep only the smallest match at each spot (nested wrappers duplicate).
+    return pills.filter((pill) => !pills.some((other) =>
+      other !== pill &&
+      other.element.contains(pill.element) === false &&
+      pill.element.contains(other.element)));
+  }
+
+  function isAvatarAbovePill(element, pill) {
+    const rect = element.getBoundingClientRect();
+    if (rect.width < 36 || rect.width > 190) return false;
+    if (rect.height < 36 || rect.height > 190) return false;
+    const aspect = rect.width / rect.height;
+    if (aspect < 0.5 || aspect > 2) return false;
+    const centerX = rect.left + rect.width / 2;
+    if (Math.abs(centerX - pill.centerX) > 90) return false;
+    // Avatar bottom should be just above, touching, or slightly
+    // overlapping the top of the name pill.
+    if (rect.bottom < pill.rect.top - 90) return false;
+    if (rect.bottom > pill.rect.bottom + 16) return false;
+    if (rect.top > pill.rect.top + 24) return false;
+    return true;
+  }
+
   function restore() {
     document
       .querySelectorAll(`.${HIDDEN_CLASS}`)
@@ -134,17 +208,54 @@
       'video',
       'canvas',
       'picture',
+      'svg',
       '[role="img"]',
       '[data-testid*="avatar" i]',
       '[aria-label*="avatar" i]',
       '[class*="avatar" i]',
+      '[style*="background-image"]',
     ].join(','));
 
-    candidates.forEach((candidate) => {
-      if (looksLikeHeaderAvatar(candidate)) {
-        targetToHide(candidate).classList.add(HIDDEN_CLASS);
+    const pills = findNamePills();
+
+    // Whatever element type the avatar is rendered as, it occupies the
+    // point directly above the name pill. Sample that point and hide the
+    // smallest avatar-sized element in the stack there.
+    pills.forEach((pill) => {
+      const sampled = new Set();
+      [30, 50, 70].forEach((offset) => {
+        document
+          .elementsFromPoint(pill.centerX, pill.rect.top - offset)
+          .forEach((element) => sampled.add(element));
+      });
+      const qualifying = [...sampled]
+        .filter((element) => isAvatarAbovePill(element, pill))
+        .sort((a, b) => {
+          const ra = a.getBoundingClientRect();
+          const rb = b.getBoundingClientRect();
+          return ra.width * ra.height - rb.width * rb.height;
+        });
+      if (qualifying.length > 0) {
+        targetToHide(qualifying[0]).classList.add(HIDDEN_CLASS);
+        pill.element.classList.add(HIDDEN_CLASS);
       }
     });
+
+    candidates.forEach((candidate) => {
+      const pill = pills.find((p) => isAvatarAbovePill(candidate, p));
+      if (pill || looksLikeHeaderAvatar(candidate)) {
+        targetToHide(candidate).classList.add(HIDDEN_CLASS);
+        // Remove the name pill too, so it does not float on its own.
+        if (pill) pill.element.classList.add(HIDDEN_CLASS);
+      }
+    });
+
+    // If the avatar was already hidden but the pill re-rendered, the pill
+    // alone still marks the header unit.
+    if (pills.length > 0 &&
+        document.querySelector(`.${HIDDEN_CLASS}`)) {
+      pills.forEach((pill) => pill.element.classList.add(HIDDEN_CLASS));
+    }
   }
 
   let scanTimer;
